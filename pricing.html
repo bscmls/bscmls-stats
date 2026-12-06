@@ -271,6 +271,10 @@
     .sortby .sh{border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:12.5px;letter-spacing:0;text-transform:none;color:var(--ink)}
     .sortby .sh.on{background:var(--navy);border-color:var(--navy);color:#fff} }
   .hlegend{grid-column:1/-1;color:#fff;opacity:.85;text-align:left;margin:2px 0 0} .hlegend b{color:var(--gold)}
+  .howto{display:inline-flex;align-items:center;gap:7px;margin-top:10px;padding:6px 12px 6px 10px;border-radius:999px;background:rgba(226,174,76,.16);border:1px solid rgba(226,174,76,.55);color:#F3D08A;font-size:13.5px;font-weight:600;text-decoration:none;white-space:nowrap}
+  .howto:hover{background:rgba(226,174,76,.28);color:#fff}
+  .howto svg{flex:none}
+  .pdfmode .howto{display:none}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -284,6 +288,7 @@
         <div class="kicker">Pricing &amp; Negotiation</div>
         <div class="period">Asking vs. selling price</div>
         <div class="sub" id="scopeLine"></div>
+      <a class="howto" href="https://bscmls.gitbook.io/market-reports#pricing-and-negotiation" target="_blank" rel="noopener"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg>How to read this report</a>
       </div>
       <div class="filters">
         <div class="f"><label for="fTime">Timeframe</label><select id="fTime"></select></div>
