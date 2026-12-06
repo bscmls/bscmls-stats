@@ -7,7 +7,7 @@ import json, os, sys, time, datetime as dt
 from zoneinfo import ZoneInfo
 from collections import Counter
 import requests
-import summary_stats, pulse_stats
+import summary_stats, pulse_stats, features_stats
 
 BASE = "https://api.cotality.com/trestle"
 PUBLISH_DAY = 6   # day of the month the previous month becomes the latest month on the page
@@ -122,6 +122,29 @@ def main():
         inv.append([start, end, COUNTIES.index(r["CountyOrParish"]), area_idx(r.get("MLSAreaMajor")),
                     TYPES.index(t), r.get("ListPrice"), day(pc) if pc else -1, day(cl) if cl else -1,
                     1 if r.get("StandardStatus") == "Pending" else 0])
+    # Home Features: what each closed home had (residential types only)
+    lv = {"One": 1, "Two": 2}
+    def water(v):
+        v = v or ""; return 1 if v.startswith("Public") else 2 if v.startswith("Well") else 3 if v.startswith("CommunityCoop") else 4 if v else 0
+    def sewer(v):
+        v = v or ""; return 1 if v == "PublicSewer" else 2 if v == "SepticTank" else 0
+    yn = lambda v: 1 if v is True else 0 if v is False else -1
+    feats = []
+    for r in fetch(tok, f"{base} and StandardStatus eq 'Closed' and PropertyType eq 'Residential' and CloseDate ge {first} and CloseDate le {last}",
+                   "PropertyType,PropertySubType,CountyOrParish,MLSAreaMajor,CloseDate,ClosePrice,BedroomsTotal,BathroomsTotalInteger,"
+                   "LivingArea,LotSizeAcres,YearBuilt,GarageSpaces,Levels,NewConstructionYN,AssociationYN,Cooling,WaterSource,Sewer"):
+        t = TYPE_MAP.get((r.get("PropertyType"), r.get("PropertySubType")))
+        if not t or r.get("CountyOrParish") not in COUNTIES or not r.get("ClosePrice") or not r.get("CloseDate"): continue
+        cd = dt.date.fromisoformat(str(r["CloseDate"])[:10]); p = (cd.year - periods[0][0]) * 12 + cd.month - periods[0][1]
+        if not 0 <= p < len(periods): continue
+        cool = r.get("Cooling") or ""; cool = ",".join(cool) if isinstance(cool, list) else str(cool)
+        lvl = r.get("Levels"); lvl = lvl[0] if isinstance(lvl, list) and lvl else lvl
+        feats.append([p, COUNTIES.index(r["CountyOrParish"]), area_idx(r.get("MLSAreaMajor")), TYPES.index(t), r["ClosePrice"],
+                      r.get("BedroomsTotal"), r.get("BathroomsTotalInteger"), r.get("LivingArea"), r.get("LotSizeAcres"),
+                      r.get("YearBuilt"), r.get("GarageSpaces"), lv.get(lvl, 3 if lvl else 0), yn(r.get("NewConstructionYN")),
+                      yn(r.get("AssociationYN")), 1 if "CentralAir" in cool else 0,
+                      water(",".join(r["WaterSource"]) if isinstance(r.get("WaterSource"), list) else r.get("WaterSource")),
+                      sewer(",".join(r["Sewer"]) if isinstance(r.get("Sewer"), list) else r.get("Sewer"))])
     data = {"updated": today.isoformat(), "periods": [f"{a}-{b:02d}" for a, b in periods],
             "counties": COUNTIES, "areas": areas, "types": TYPES, "closed": closed,
             "listed": [list(k) + [n] for k, n in sorted(listed.items())]}
@@ -129,6 +152,8 @@ def main():
     nw, ng = summary_stats.build(data, "stats")
     # Market Pulse: monthly counts only (see pulse_stats.py)
     pulse_stats.build(data, {"start": first.isoformat(), "listings": inv}, "stats/pulse")
+    # Home Features: typical homes and feature counts (see features_stats.py)
+    features_stats.build(data, feats, "stats/features", None)
     print(f"Wrote stats/: {len(closed)} sales summarized into {nw} timeframes x {ng} geographies, latest month {data['periods'][-1]}")
 
 if __name__ == "__main__":
