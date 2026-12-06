@@ -7,7 +7,7 @@ import json, os, sys, time, datetime as dt
 from zoneinfo import ZoneInfo
 from collections import Counter
 import requests
-import summary_stats, pulse_stats, features_stats
+import summary_stats, pulse_stats, features_stats, outcomes_stats
 
 BASE = "https://api.cotality.com/trestle"
 PUBLISH_DAY = 6   # day of the month the previous month becomes the latest month on the page
@@ -145,6 +145,41 @@ def main():
                       yn(r.get("AssociationYN")), 1 if "CentralAir" in cool else 0,
                       water(",".join(r["WaterSource"]) if isinstance(r.get("WaterSource"), list) else r.get("WaterSource")),
                       sewer(",".join(r["Sewer"]) if isinstance(r.get("Sewer"), list) else r.get("Sewer"))])
+    # Listing Outcomes: every listing that ended (sold, expired or canceled) during the window, and whether
+    # an unsold one came back on the market. Relists are matched inside this script by parcel number and
+    # property type; parcel numbers and addresses are never written anywhere.
+    # (uses the same listing pull as Market Pulse above)
+    d10 = lambda v: dt.date.fromisoformat(str(v)[:10]) if v else None
+    by_parcel = {}
+    for r in ol:
+        k = str(r.get("ParcelNumber") or "").strip().upper()
+        if len(k) >= 5 and k not in ("N/A", "NONE", "TBD", "UNKNOWN"):
+            by_parcel.setdefault((k, r.get("PropertyType")), []).append(r)
+    busy = {k for k, v in by_parcel.items() if len(v) > 4}       # shared parent parcels (subdivisions), skip
+    outc, ENDED = [], {"Closed": 1, "Expired": 2, "Canceled": 3}
+    for r in ol:
+        st = r.get("StandardStatus"); t = TYPE_MAP.get((r.get("PropertyType"), r.get("PropertySubType")))
+        if st not in ENDED or r.get("MlsStatus") == "Leased" or not t or r.get("CountyOrParish") not in COUNTIES: continue
+        end = d10(r.get("CloseDate")) if st == "Closed" else d10(r.get("OffMarketDate"))
+        if not end: continue
+        p = (end.year - periods[0][0]) * 12 + end.month - periods[0][1]
+        if not 0 <= p < len(periods): continue
+        on = d10(r.get("ListingContractDate"))
+        dom = r.get("DaysOnMarket")
+        if dom is None and on: dom = max(0, ((d10(r.get("OffMarketDate")) or end) - on).days)
+        relist, after = -1, -1
+        if st != "Closed":
+            k = (str(r.get("ParcelNumber") or "").strip().upper(), r.get("PropertyType"))
+            nxt = [o for o in by_parcel.get(k, []) if k not in busy and o is not r and d10(o.get("ListingContractDate"))
+                   and 0 <= (d10(o.get("ListingContractDate")) - end).days <= 90]
+            if nxt:
+                o = min(nxt, key=lambda o: o["ListingContractDate"]); relist = 1
+                after = 1 if o.get("StandardStatus") == "Closed" else 0 if o.get("StandardStatus") in ("Expired", "Canceled") else 2
+            elif (today - end).days > 90:
+                relist = 0                                           # otherwise too soon to tell (-1)
+        outc.append([p, COUNTIES.index(r["CountyOrParish"]), area_idx(r.get("MLSAreaMajor")), TYPES.index(t),
+                     ENDED[st], r.get("ListPrice"), dom, relist, after, r.get("OriginalListPrice"),
+                     r.get("ClosePrice") if st == "Closed" else None])
     data = {"updated": today.isoformat(), "periods": [f"{a}-{b:02d}" for a, b in periods],
             "counties": COUNTIES, "areas": areas, "types": TYPES, "closed": closed,
             "listed": [list(k) + [n] for k, n in sorted(listed.items())]}
@@ -154,6 +189,8 @@ def main():
     pulse_stats.build(data, {"start": first.isoformat(), "listings": inv}, "stats/pulse")
     # Home Features: typical homes and feature counts (see features_stats.py)
     features_stats.build(data, feats, "stats/features", None)
+    # Listing Outcomes and Pricing & Negotiation (see outcomes_stats.py)
+    outcomes_stats.build(data, outc, "stats")
     print(f"Wrote stats/: {len(closed)} sales summarized into {nw} timeframes x {ng} geographies, latest month {data['periods'][-1]}")
 
 if __name__ == "__main__":
