@@ -652,9 +652,11 @@ const printedHTML = () => `<div style="text-align:center;font-size:12px;color:#5
 /* ---------- PDF: one page, 0.5" margins, logo top right ---------- */
 $("pdf").addEventListener("click", async function(){
   const btn = this, label = btn.innerHTML; btn.disabled = true; btn.textContent = "Creating PDF…";
-  const PW = 1100;
-  // lay the live page out at PDF width so the charts are drawn to fit, then put it back afterwards
-  const prevW = document.body.style.width; document.body.style.width = PW + "px"; document.body.classList.add("pdfmode"); render();
+  // lay the page out at the narrowest width (from 1100px) whose height fits one letter page, so the PDF fills the 0.5" side margins
+  const prevW = document.body.style.width; document.body.classList.add("pdfmode");
+  const RATIO = (792 - 72) / (612 - 72); let PW = 1100;
+  for (let w = 1100; w <= 1500; w += 20){ PW = w; document.body.style.width = w + "px"; render();
+    if (($("report").getBoundingClientRect().height + 60) / w <= RATIO) break; }
   try {
     const cv = await html2canvas($("report"), { scale: 2, windowWidth: PW, width: PW, backgroundColor: "#EEF2F7",
       onclone: doc => { doc.body.classList.add("pdfmode"); doc.body.style.width = PW + "px";
