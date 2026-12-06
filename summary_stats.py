@@ -35,10 +35,10 @@ def _med(vals, nd=0):
     v = math.floor(v * k + 0.5) / k          # round half up, like the page does
     return v if nd else int(v)
 
-def build(data, outdir):
-    periods, types, counties, areas = data["periods"], data["types"], data["counties"], data["areas"]
-    N, W = len(periods), windows(periods)
-    # geographies: all counties, one county, one area (all counties), one area within one county
+def geographies(data):
+    """All counties, one county, one area (all counties), one area within one county.
+    Returns ({key: test(county, area)}, area options for the Area menu)."""
+    counties, areas = data["counties"], data["areas"]
     cnt_all, cnt_c = {}, {}
     for r in data["closed"]:
         cnt_all[r[2]] = cnt_all.get(r[2], 0) + 1
@@ -52,8 +52,17 @@ def build(data, outdir):
         geos[f"c{c}"] = (lambda c: lambda cc, a: cc == c)(c)
         for a in area_c[c]: geos[f"c{c}a{a}"] = (lambda c, a: lambda cc, aa: cc == c and aa == a)(c, a)
     for a in area_all: geos[f"a{a}"] = (lambda a: lambda cc, aa: aa == a)(a)
+    return geos, {"all": area_all, **{str(c): v for c, v in area_c.items()}}
+
+def type_keys(types):
+    return list(TYPE_SETS) + types
+
+def build(data, outdir):
+    periods, types, counties, areas = data["periods"], data["types"], data["counties"], data["areas"]
+    N, W = len(periods), windows(periods)
+    geos, area_opts = geographies(data)
     os.makedirs(outdir, exist_ok=True)
-    tkeys = list(TYPE_SETS) + types
+    tkeys = type_keys(types)
     for tk in tkeys:
         tset = set(TYPE_SETS.get(tk, [tk])); acre = all(t in PER_ACRE for t in tset)
         ti = {types.index(t) for t in tset if t in types}
@@ -86,7 +95,7 @@ def build(data, outdir):
     with open(os.path.join(outdir, "index.json"), "w") as fh:
         json.dump({"updated": data["updated"], "periods": periods, "counties": counties, "areas": areas,
                    "windows": [f"{s}-{e}" for s, e in W], "minSales": MIN_SALES,
-                   "areaOptions": {"all": area_all, **{str(c): v for c, v in area_c.items()}}}, fh, separators=(",", ":"))
+                   "areaOptions": area_opts}, fh, separators=(",", ":"))
     return len(W), len(geos)
 
 if __name__ == "__main__":

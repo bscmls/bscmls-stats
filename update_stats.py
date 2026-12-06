@@ -7,7 +7,7 @@ import json, os, sys, time, datetime as dt
 from zoneinfo import ZoneInfo
 from collections import Counter
 import requests
-import summary_stats
+import summary_stats, pulse_stats
 
 BASE = "https://api.cotality.com/trestle"
 PUBLISH_DAY = 6   # day of the month the previous month becomes the latest month on the page
@@ -100,11 +100,35 @@ def main():
             t = TYPE_MAP.get((r.get("PropertyType"), r.get("PropertySubType")))
             if not t or r.get("CountyOrParish") not in COUNTIES: continue
             listed[(p, COUNTIES.index(r["CountyOrParish"]), area_idx(r.get("MLSAreaMajor")), TYPES.index(t))] += 1
+    # Market Pulse: every listing that was on the market at any point in the window, with the day it
+    # went on and came off, so the page can count active inventory at any month-end.
+    first, last = dt.date(*periods[0], 1), bounds(*periods[-1])[1]
+    day = lambda d: (dt.date.fromisoformat(str(d)[:10]) - first).days
+    inv = []
+    ol = fetch(tok, f"{base} and (OffMarketDate ge {first} or OffMarketDate eq null)",
+               "ListingKey,PropertyType,PropertySubType,CountyOrParish,MLSAreaMajor,ListPrice,ListingContractDate,OffMarketDate,"
+               "PurchaseContractDate,CloseDate,StandardStatus,MlsStatus,StatusChangeTimestamp,DaysOnMarket,ParcelNumber,"
+               "OriginalListPrice,ClosePrice")
+    for r in ol:
+        if not r.get("ListingContractDate") or str(r["ListingContractDate"])[:10] > last.isoformat(): continue
+        t = TYPE_MAP.get((r.get("PropertyType"), r.get("PropertySubType")))
+        if not t or r.get("CountyOrParish") not in COUNTIES or not r.get("ListingContractDate"): continue
+        off = r.get("OffMarketDate")
+        if not off and r.get("StandardStatus") not in ("Active",):      # e.g. Hold with no off-market date
+            off = r.get("StatusChangeTimestamp")
+        start, end = day(r["ListingContractDate"]), (day(off) if off else -1)
+        if end != -1 and end < 0: continue                              # came off before the window
+        pc, cl = r.get("PurchaseContractDate"), r.get("CloseDate")
+        inv.append([start, end, COUNTIES.index(r["CountyOrParish"]), area_idx(r.get("MLSAreaMajor")),
+                    TYPES.index(t), r.get("ListPrice"), day(pc) if pc else -1, day(cl) if cl else -1,
+                    1 if r.get("StandardStatus") == "Pending" else 0])
     data = {"updated": today.isoformat(), "periods": [f"{a}-{b:02d}" for a, b in periods],
             "counties": COUNTIES, "areas": areas, "types": TYPES, "closed": closed,
             "listed": [list(k) + [n] for k, n in sorted(listed.items())]}
     # Market Summary: totals and medians only (see summary_stats.py for the 3-sale rule)
     nw, ng = summary_stats.build(data, "stats")
+    # Market Pulse: monthly counts only (see pulse_stats.py)
+    pulse_stats.build(data, {"start": first.isoformat(), "listings": inv}, "stats/pulse")
     print(f"Wrote stats/: {len(closed)} sales summarized into {nw} timeframes x {ng} geographies, latest month {data['periods'][-1]}")
 
 if __name__ == "__main__":
