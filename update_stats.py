@@ -39,7 +39,10 @@ def token():
     return r.json()["access_token"]
 
 def fetch(tok, flt, select):
-    url, params, rows = f"{BASE}/odata/Property", {"$filter": flt, "$select": select, "$top": 1000}, []
+    # Page in a fixed order and drop repeats: listings edited while we page can otherwise shift
+    # between pages and be counted twice (or missed).
+    if "ListingKey" not in select.split(","): select = "ListingKey," + select
+    url, params, rows, seen = f"{BASE}/odata/Property", {"$filter": flt, "$select": select, "$top": 1000, "$orderby": "ListingKey"}, [], set()
     while url:
         for attempt in range(8):      # Trestle limits how fast we can ask; wait and retry when told to slow down
             r = requests.get(url, params=params, headers={"Authorization": f"Bearer {tok}"}, timeout=120)
@@ -48,7 +51,9 @@ def fetch(tok, flt, select):
             time.sleep(min(120, int(wait) if wait and wait.isdigit() else 15 * (attempt + 1)))
         r.raise_for_status()
         j = r.json()
-        rows += j.get("value", [])
+        for v in j.get("value", []):
+            if v.get("ListingKey") in seen: continue
+            seen.add(v.get("ListingKey")); rows.append(v)
         url, params = j.get("@odata.nextLink"), None
     return rows
 
