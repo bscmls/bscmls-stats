@@ -7,7 +7,7 @@ import json, os, sys, time, datetime as dt
 from zoneinfo import ZoneInfo
 from collections import Counter
 import requests
-import summary_stats, pulse_stats, features_stats, outcomes_stats
+import summary_stats, pulse_stats, features_stats, outcomes_stats, buyer_stats
 
 BASE = "https://api.cotality.com/trestle"
 PUBLISH_DAY = 6   # day of the month the previous month becomes the latest month on the page
@@ -38,11 +38,11 @@ def token():
     r.raise_for_status()
     return r.json()["access_token"]
 
-def fetch(tok, flt, select):
+def fetch(tok, flt, select, entity="Property"):
     # Page in a fixed order and drop repeats: listings edited while we page can otherwise shift
     # between pages and be counted twice (or missed).
     if "ListingKey" not in select.split(","): select = "ListingKey," + select
-    url, params, rows, seen = f"{BASE}/odata/Property", {"$filter": flt, "$select": select, "$top": 1000, "$orderby": "ListingKey"}, [], set()
+    url, params, rows, seen = f"{BASE}/odata/{entity}", {"$filter": flt, "$select": select, "$top": 1000, "$orderby": "ListingKey"}, [], set()
     while url:
         for attempt in range(8):      # Trestle limits how fast we can ask; wait and retry when told to slow down
             r = requests.get(url, params=params, headers={"Authorization": f"Bearer {tok}"}, timeout=120)
@@ -196,6 +196,13 @@ def main():
     features_stats.build(data, feats, "stats/features", None)
     # Listing Outcomes and Pricing & Negotiation (see outcomes_stats.py)
     outcomes_stats.build(data, outc, "stats")
+    # Annual Buyer Migration: MLS-wide closed sales since 2022 joined to the buyer state (counts per state only)
+    bclosed = fetch(tok, f"StandardStatus eq 'Closed' and CloseDate ge {buyer_stats.FIRST_YEAR}-01-01 and CloseDate le {last}",
+                    "PropertyType,CloseDate")
+    bstate = {r["ListingKey"]: r.get("AdditionalInfo1") for r in
+              fetch(tok, "AdditionalInfo1 ne null", "AdditionalInfo1", entity="CustomProperty")}
+    res = buyer_stats.build(bclosed, bstate, (y, m), "stats/buyers.json")
+    print("Buyer Migration, residential sales with a buyer state by year:", res)
     print(f"Wrote stats/: {len(closed)} sales summarized into {nw} timeframes x {ng} geographies, latest month {data['periods'][-1]}")
 
 if __name__ == "__main__":
