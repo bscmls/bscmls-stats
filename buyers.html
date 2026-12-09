@@ -167,7 +167,7 @@ function render(){
   $("tiles").innerHTML=[
     ["Montana buyers",p1(pct(mt,b.n)),`${fmt(mt)} sales${d(pct(mt,b.n),pmt," pts")}`],
     ["Out-of-state buyers",p1(pct(out,b.n)),`${fmt(out)} sales${d(pct(out,b.n),pout," pts")}`],
-    ["States represented",String(nst),"Other states, incl. D.C."+(pb?` · ${Object.keys(pb.states).filter(s=>s!=="MT").length} in ${py}`:" · first year tracked")],
+    ["States represented",String(nst),"Not counting Montana"+(pb?` · ${Object.keys(pb.states).filter(s=>s!=="MT").length} in ${py}`:" · first year tracked")],
     ["Outside the US",fmt(b.intl),p2(pct(b.intl,b.n))+" of sales"]
   ].map(([l,v,s])=>`<div class="tile"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
   // map
