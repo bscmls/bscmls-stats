@@ -116,7 +116,7 @@
   <div class="card2"><ul class="changes" id="changes"></ul></div>
   <h3 class="sec">Over the years</h3>
   <div class="card2 trend">
-    <div><h4>Montana buyers</h4><p class="d">Share of sales bought by buyers already living in Montana</p><div class="tw" id="t1w"><svg id="t1"></svg><div class="tip" id="t1tip"></div></div></div>
+    <div><h4>Montana buyers</h4><p class="d">Share of sales bought by buyers already living in Montana</p><svg id="t1"></svg></div>
     <div><h4>Top out-of-state sources</h4><p class="d" id="t2d">Share of sales, for this year's top 5 out-of-state sources</p><div class="tw" id="t2w"><svg id="t2"></svg><div class="tip" id="t2tip"></div></div><div class="lg" id="t2lg"></div></div>
   </div>
   <div class="about"><b>About this data:</b> Buyer state is entered by the listing agent when a sale closes and isn't verified by BSCMLS. When it isn't researched, a buyer who just moved here can be recorded as a Montana buyer, so the Montana share may run slightly high. Shares are based on sales with a buyer state entered.</div>
@@ -202,7 +202,7 @@ function render(){
   $("chgTitle").textContent=py?`What changed since ${py}`:"Highlights";
   trends();
 }
-function lineChart(el,series,fmtY,yMin,yMax){
+function lineChart(el,series,fmtY,yMin,yMax,interactive){
   const W=el.clientWidth||500,H=el.clientHeight||220,L=54,Rr=14,T=10,B=26,xs=R.years, X=i=>L+(xs.length<2?0:i*(W-L-Rr)/(xs.length-1)), Y=v=>T+(1-(v-yMin)/(yMax-yMin))*(H-T-B);
   let g=""; const raw=(yMax-yMin)/4, mag=Math.pow(10,Math.floor(Math.log10(raw))), step=[1,2,2.5,5,10].map(x=>x*mag).find(x=>x>=raw);
   yMin=Math.floor(yMin/step)*step; yMax=Math.ceil(yMax/step)*step;
@@ -213,7 +213,7 @@ function lineChart(el,series,fmtY,yMin,yMax){
     s.v.forEach((v,i)=>{ if(v==null) return; const on=xs[i]===state.year; g+=`<circle cx="${X(i)}" cy="${Y(v)}" r="${on?5:3.5}" fill="${on?s.c:"#fff"}" stroke="${s.c}" stroke-width="2"><title>${s.n} ${xs[i]}: ${fmtY(v)}</title></circle>`;
       if(s.lab) g+=`<text x="${X(i)}" y="${Y(v)-12}" font-size="12" font-weight="600" fill="#1B2C4A" text-anchor="middle">${p1(v)}</text>`; });
   }
-  g+=`<line class="guide" x1="0" x2="0" y1="${T}" y2="${H-B}" stroke="#9DB4CC" stroke-dasharray="3 3" visibility="hidden"/><rect x="${L-20}" y="0" width="${W-L-Rr+40}" height="${H}" fill="transparent" style="cursor:crosshair"/>`;
+  if(interactive) g+=`<line class="guide" x1="0" x2="0" y1="${T}" y2="${H-B}" stroke="#9DB4CC" stroke-dasharray="3 3" visibility="hidden"/><rect x="${L-20}" y="0" width="${W-L-Rr+40}" height="${H}" fill="transparent" style="cursor:crosshair"/>`;
   el.innerHTML=g; el._geo={X,n:xs.length,W,L,Rr};
 }
 function hover(id,ser){
@@ -235,8 +235,8 @@ function trends(){
   const top5=ranked(get(state.year,c)).filter(([s])=>s!=="MT").slice(0,5).map(x=>x[0]), cols=["#E2AE4C","#4A6E96","#2E8B57","#C0392B","#8A6BB0"];
   const ser=top5.map((s,i)=>({n:NAMES[s],v:R.years.map(y=>sh(y,s)),c:cols[i]}));
   const mx=Math.max(1,...ser.flatMap(s=>s.v.filter(v=>v!=null)));
-  lineChart($("t2"),ser,v=>(Math.round(v*10)/10)+"%",0,mx*1.1);
-  hover("t1",[{n:"Montana",v:mv,c:"#1B2C4A"}]); hover("t2",ser);
+  lineChart($("t2"),ser,v=>(Math.round(v*10)/10)+"%",0,mx*1.1,true);
+  hover("t2",ser);
   $("t2lg").innerHTML=ser.map(s=>`<span><i style="background:${s.c}"></i>${s.n}</span>`).join("")+(Object.keys(R.partial).length?`<span style="color:#5F6E84">* year in progress</span>`:"");
 }
 function setup(){
