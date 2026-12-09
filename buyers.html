@@ -193,7 +193,7 @@ function render(){
   $("top").innerHTML=`<tr><th>Buyer state</th><th>Sales</th><th>Share</th></tr>`+r.slice(0,10).map(([s,n],i)=>{
     let mv=""; if(pr){ const o=pr[s]; mv=!o?'<span class="mv new">NEW</span>':o>i+1?`<span class="mv up">▲${o-i-1}</span>`:o<i+1?`<span class="mv down">▼${i+1-o}</span>`:""; }
     return `<tr><td><span class="rk">${i+1}.</span>${NAMES[s]}${mv}</td><td>${fmt(n)}</td><td>${p2(pct(n,b.n))}</td></tr>`; }).join("");
-  $("tnote").innerHTML=(pr?`▲▼ show how many places a state moved since ${py}. `:`This report starts with ${y}. Buyer State wasn't a required field until 2021, so earlier years are incomplete. `)+(b.nr?`${fmt(b.nr)} sale${b.nr>1?"s":""} with no buyer state entered ${b.nr>1?"are":"is"} left out.`:"");
+  $("tnote").innerHTML=(pr?`▲▼ show how many places a state moved since ${py}. `:`This report starts with ${y}. Buyer State wasn't a required field until late 2021, so earlier years are incomplete. `)+(b.nr?`${fmt(b.nr)} sale${b.nr>1?"s":""} with no buyer state entered ${b.nr>1?"are":"is"} left out.`:"");
   $("allGrid").innerHTML=Object.keys(NAMES).filter(s=>s!=="INTL").sort((a,c)=>NAMES[a].localeCompare(NAMES[c])).map(s=>`<div><span>${NAMES[s]}</span><b>${fmt(b.states[s]||0)}</b></div>`).join("")+`<div><span>Outside the US</span><b>${fmt(b.intl)}</b></div>`;
   $("story").innerHTML=narrative(y,c).map(t=>`<p>${t}</p>`).join("");
   $("chgTitle").textContent=`${yLabel(y)} in review`;
@@ -214,7 +214,7 @@ function narrative(y,c){
   const out=[]; let t;
   // 1. volume and Montana share
   if(!pb||!pb.n){
-    t=`BSCMLS recorded <b>${fmt(tot)} ${kind}</b> in ${y}. This report starts with ${y} because Buyer State didn't become a required field in the MLS until 2021, so earlier years are incomplete.`;
+    t=`BSCMLS recorded <b>${fmt(tot)} ${kind}</b> in ${y}. This report starts with ${y} because Buyer State didn't become a required field in the MLS until late 2021, so earlier years are incomplete.`;
   } else if(part){
     t=`Through ${MONF[R.partial[y]-1]}, BSCMLS recorded <b>${fmt(tot)} ${kind}</b> in ${y}.`;
   } else {
