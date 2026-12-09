@@ -33,7 +33,7 @@
   .tile{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22);border-radius:12px;padding:14px 16px}
   .tile .l{font-size:11.5px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;opacity:.85}
   .tile .v{font-size:30px;font-weight:700;margin-top:2px}
-  .tile .s{font-size:13px;opacity:.85;margin-top:2px}
+  .tile .s{font-size:13px;line-height:1.35;opacity:.85;margin-top:2px;min-height:2.7em}
   .tile .s .up{color:#8fd6ae} .tile .s .down{color:#f2a49a}
   .upd-top{position:absolute;top:8px;right:24px;font-size:12px;font-weight:500;opacity:.75}
   main{padding:24px max(24px,calc((100% - 1192px)/2));background:var(--pale);border-radius:0 0 14px 14px}
@@ -81,7 +81,7 @@
   /* one-page print layout (letter, 0.5" margins): designed at 900px wide */
   .pdfmode .filters,.pdfmode .pdf,.pdfmode .howto,.pdfmode .upd-top,.pdfmode details.all,.pdfmode .tip,.pdfmode .tnote{display:none!important}
   .pdfmode .hero-inner{padding:16px 22px 16px}.pdfmode .kicker{font-size:12px}.pdfmode .period{font-size:28px;margin:2px 0 0}.pdfmode .sub{font-size:13px}
-  .pdfmode .tiles{gap:10px;margin-top:12px}.pdfmode .tile{padding:8px 12px;border-radius:9px}.pdfmode .tile .l{font-size:11px}.pdfmode .tile .v{font-size:23px;margin-top:0}.pdfmode .tile .s{font-size:11.5px}
+  .pdfmode .tiles{gap:10px;margin-top:12px}.pdfmode .tile{padding:8px 12px;border-radius:9px}.pdfmode .tile .l{font-size:11px}.pdfmode .tile .v{font-size:23px;margin-top:0}.pdfmode .tile .s{font-size:11.5px;min-height:2.7em}
   .pdfmode main{border-radius:0;padding:10px 22px 8px}.pdfmode h3.sec{font-size:11.5px;margin:12px 0 6px}.pdfmode main>h3.sec:first-of-type{margin-top:2px}
   .pdfmode .card2{padding:10px 14px;border-radius:9px}
   .pdfmode .mapgrid{grid-template-columns:minmax(0,1fr) 250px;gap:14px;align-items:center}
@@ -161,13 +161,13 @@ function render(){
   $("title").textContent=yLabel(y)+" Buyer Migration";
   $("scope").textContent=`${CLS[c]} sales (${fmt(b.n)}) by where the buyer lived`;
   const mt=b.states.MT||0, out=b.n-mt-b.intl, nst=Object.keys(b.states).filter(s=>s!=="MT").length;
-  const d=(v,pv,unit)=>{ if(pv==null) return ""; const x=v-pv; if(Math.abs(x)<0.05) return " · no change";
+  const d=(v,pv,unit)=>{ if(pv==null) return " · first year tracked"; const x=v-pv; if(Math.abs(x)<0.05) return " · no change";
     return ` · <span class="${x>0?"up":"down"}">${x>0?"▲":"▼"} ${Math.abs(x).toFixed(1)}${unit}</span> vs ${py}`; };
   const pmt=pb&&pb.n?pct(pb.states.MT||0,pb.n):null, pout=pb&&pb.n?pct(pb.n-(pb.states.MT||0)-pb.intl,pb.n):null;
   $("tiles").innerHTML=[
     ["Montana buyers",p1(pct(mt,b.n)),`${fmt(mt)} sales${d(pct(mt,b.n),pmt," pts")}`],
     ["Out-of-state buyers",p1(pct(out,b.n)),`${fmt(out)} sales${d(pct(out,b.n),pout," pts")}`],
-    ["States represented",String(nst),"Other states, incl. D.C."+(pb?` · ${Object.keys(pb.states).filter(s=>s!=="MT").length} in ${py}`:"")],
+    ["States represented",String(nst),"Other states, incl. D.C."+(pb?` · ${Object.keys(pb.states).filter(s=>s!=="MT").length} in ${py}`:" · first year tracked")],
     ["Outside the US",fmt(b.intl),p2(pct(b.intl,b.n))+" of sales"]
   ].map(([l,v,s])=>`<div class="tile"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
   // map
@@ -193,7 +193,7 @@ function render(){
   $("top").innerHTML=`<tr><th>Buyer state</th><th>Sales</th><th>Share</th></tr>`+r.slice(0,10).map(([s,n],i)=>{
     let mv=""; if(pr){ const o=pr[s]; mv=!o?'<span class="mv new">NEW</span>':o>i+1?`<span class="mv up">▲${o-i-1}</span>`:o<i+1?`<span class="mv down">▼${i+1-o}</span>`:""; }
     return `<tr><td><span class="rk">${i+1}.</span>${NAMES[s]}${mv}</td><td>${fmt(n)}</td><td>${p2(pct(n,b.n))}</td></tr>`; }).join("");
-  $("tnote").innerHTML=(pr?`▲▼ show how many places a state moved since ${py}. `:"")+(b.nr?`${fmt(b.nr)} sale${b.nr>1?"s":""} with no buyer state entered ${b.nr>1?"are":"is"} left out.`:"");
+  $("tnote").innerHTML=(pr?`▲▼ show how many places a state moved since ${py}. `:`This report starts with ${y}. Buyer State wasn't a required field until 2021, so earlier years are incomplete. `)+(b.nr?`${fmt(b.nr)} sale${b.nr>1?"s":""} with no buyer state entered ${b.nr>1?"are":"is"} left out.`:"");
   $("allGrid").innerHTML=Object.keys(NAMES).filter(s=>s!=="INTL").sort((a,c)=>NAMES[a].localeCompare(NAMES[c])).map(s=>`<div><span>${NAMES[s]}</span><b>${fmt(b.states[s]||0)}</b></div>`).join("")+`<div><span>Outside the US</span><b>${fmt(b.intl)}</b></div>`;
   $("story").innerHTML=narrative(y,c).map(t=>`<p>${t}</p>`).join("");
   $("chgTitle").textContent=`${yLabel(y)} in review`;
@@ -214,7 +214,7 @@ function narrative(y,c){
   const out=[]; let t;
   // 1. volume and Montana share
   if(!pb||!pb.n){
-    t=`BSCMLS recorded <b>${fmt(tot)} ${kind}</b> in ${y}, the first full year with a buyer state required on every sale.`;
+    t=`BSCMLS recorded <b>${fmt(tot)} ${kind}</b> in ${y}. This report starts with ${y} because Buyer State didn't become a required field in the MLS until 2021, so earlier years are incomplete.`;
   } else if(part){
     t=`Through ${MONF[R.partial[y]-1]}, BSCMLS recorded <b>${fmt(tot)} ${kind}</b> in ${y}.`;
   } else {
