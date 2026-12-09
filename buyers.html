@@ -63,6 +63,10 @@
   .trend{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
   .trend h4{margin:0 0 4px;font-size:15px;color:var(--navy)} .trend p.d{margin:0 0 10px;font-size:13px;color:var(--muted)}
   .trend svg{width:100%;height:220px;display:block;overflow:visible}
+  .tw{position:relative}
+  .tip{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(27,44,74,.16);padding:9px 12px;font-size:13px;min-width:170px;z-index:5;display:none}
+  .tip b{display:block;color:var(--navy);margin-bottom:5px;font-size:13.5px}
+  .tip div{display:flex;align-items:center;gap:8px;line-height:1.7}.tip i{width:14px;height:3px;border-radius:2px;flex:none}.tip span{flex:1}.tip em{font-style:normal;font-weight:600;color:var(--navy)}
   .lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;margin-top:8px} .lg i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:3px}
   details.all{margin-top:14px} details.all summary{cursor:pointer;font-weight:600;color:var(--navy);font-size:14px}
   .allgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 18px;margin-top:10px;font-size:13.5px}
@@ -75,7 +79,7 @@
     .hero-inner{padding:24px 16px 20px}.upd-top{top:3px;right:16px;font-size:11px}main{padding:18px 14px}.card2{padding:14px}}
   .pdfmode .filters,.pdfmode .pdf,.pdfmode .howto,.pdfmode .upd-top,.pdfmode details.all{display:none}
   .pdfmode main{border-radius:0;padding-bottom:12px} .pdfmode h3.sec{margin:16px 0 9px} .pdfmode .about{margin-top:16px}
-  .pdfmode .trend svg{height:170px}
+  .pdfmode .trend svg{height:170px} .pdfmode .tip{display:none!important}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -112,8 +116,8 @@
   <div class="card2"><ul class="changes" id="changes"></ul></div>
   <h3 class="sec">Over the years</h3>
   <div class="card2 trend">
-    <div><h4>Montana buyers</h4><p class="d">Share of sales bought by buyers already living in Montana</p><svg id="t1"></svg></div>
-    <div><h4>Top out-of-state sources</h4><p class="d" id="t2d">Share of sales, for this year's top 5 out-of-state sources</p><svg id="t2"></svg><div class="lg" id="t2lg"></div></div>
+    <div><h4>Montana buyers</h4><p class="d">Share of sales bought by buyers already living in Montana</p><div class="tw" id="t1w"><svg id="t1"></svg><div class="tip" id="t1tip"></div></div></div>
+    <div><h4>Top out-of-state sources</h4><p class="d" id="t2d">Share of sales, for this year's top 5 out-of-state sources</p><div class="tw" id="t2w"><svg id="t2"></svg><div class="tip" id="t2tip"></div></div><div class="lg" id="t2lg"></div></div>
   </div>
   <div class="about"><b>About this data:</b> Buyer state is entered by the listing agent when a sale closes and isn't verified by BSCMLS. When it isn't researched, a buyer who just moved here can be recorded as a Montana buyer, so the Montana share may run slightly high. Shares are based on sales with a buyer state entered.</div>
   <div class="foot" id="src"></div>
@@ -209,7 +213,20 @@ function lineChart(el,series,fmtY,yMin,yMax){
     s.v.forEach((v,i)=>{ if(v==null) return; const on=xs[i]===state.year; g+=`<circle cx="${X(i)}" cy="${Y(v)}" r="${on?5:3.5}" fill="${on?s.c:"#fff"}" stroke="${s.c}" stroke-width="2"><title>${s.n} ${xs[i]}: ${fmtY(v)}</title></circle>`;
       if(s.lab) g+=`<text x="${X(i)}" y="${Y(v)-12}" font-size="12" font-weight="600" fill="#1B2C4A" text-anchor="middle">${p1(v)}</text>`; });
   }
-  el.innerHTML=g;
+  g+=`<line class="guide" x1="0" x2="0" y1="${T}" y2="${H-B}" stroke="#9DB4CC" stroke-dasharray="3 3" visibility="hidden"/><rect x="${L-20}" y="0" width="${W-L-Rr+40}" height="${H}" fill="transparent" style="cursor:crosshair"/>`;
+  el.innerHTML=g; el._geo={X,n:xs.length,W,L,Rr};
+}
+function hover(id,ser){
+  const el=$(id), tip=$(id+"tip"), wrap=$(id+"w"), guide=el.querySelector(".guide");
+  const show=ev=>{ const g=el._geo; if(!g) return; const r=el.getBoundingClientRect(), pt=ev.touches?ev.touches[0]:ev, x=pt.clientX-r.left;
+    let i=0,best=1e9; for(let k=0;k<g.n;k++){const d=Math.abs(g.X(k)-x); if(d<best){best=d;i=k;}}
+    const y=R.years[i], rows=ser.map(s=>[s,s.v[i]]).filter(([,v])=>v!=null).sort((a,c)=>c[1]-a[1]);
+    tip.innerHTML=`<b>${esc(yLabel(y))}</b>`+rows.map(([s,v])=>`<div><i style="background:${s.c}"></i><span>${esc(s.n)}</span><em>${p2(v)}</em></div>`).join("");
+    guide.setAttribute("x1",g.X(i)); guide.setAttribute("x2",g.X(i)); guide.setAttribute("visibility","visible");
+    tip.style.display="block"; const tw=tip.offsetWidth, left=g.X(i)+14+tw>r.width?g.X(i)-14-tw:g.X(i)+14;
+    tip.style.left=Math.max(0,left)+"px"; tip.style.top="8px"; };
+  const hide=()=>{ tip.style.display="none"; guide.setAttribute("visibility","hidden"); };
+  el.onmousemove=show; el.onmouseleave=hide; el.ontouchstart=show; el.ontouchmove=e=>{show(e);};
 }
 function trends(){
   const c=state.cls, sh=(y,s)=>{const b=get(y,c);return b.n?pct(b.states[s]||0,b.n):null;};
@@ -219,6 +236,7 @@ function trends(){
   const ser=top5.map((s,i)=>({n:NAMES[s],v:R.years.map(y=>sh(y,s)),c:cols[i]}));
   const mx=Math.max(1,...ser.flatMap(s=>s.v.filter(v=>v!=null)));
   lineChart($("t2"),ser,v=>(Math.round(v*10)/10)+"%",0,mx*1.1);
+  hover("t1",[{n:"Montana",v:mv,c:"#1B2C4A"}]); hover("t2",ser);
   $("t2lg").innerHTML=ser.map(s=>`<span><i style="background:${s.c}"></i>${s.n}</span>`).join("")+(Object.keys(R.partial).length?`<span style="color:#5F6E84">* year in progress</span>`:"");
 }
 function setup(){
