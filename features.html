@@ -201,7 +201,10 @@
   .stack span{display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#1B2C4A;white-space:nowrap;overflow:hidden}
   .skey{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--muted);margin-top:6px}
   .skey i{display:inline-block;width:24px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-  .pdfmode #crit{display:block} .pdfmode .steps,.pdfmode .slider,.pdfmode .ticks,.pdfmode .beds{display:none} .pdfmode .budget{padding:12px 0 18px}
+  .pdfmode #crit{display:block} .pdfmode .steps,.pdfmode .slider,.pdfmode .ticks,.pdfmode .beds{display:none!important} .pdfmode .budget{padding:12px 0 18px}
+  /* PDF is a snapshot: controls and "choose" wording are replaced by the values that were picked */
+  .pdfonly{display:none} .pdfmode .pdfonly{display:block} .pdfmode span.pdfonly{display:inline} .pdfmode .nopdf{display:none}
+  .bedv{font-size:22px;font-weight:700;margin-top:4px}
   @media (max-width:900px){ .budget{grid-template-columns:1fr;gap:18px} .mix{grid-template-columns:1fr} }
   @media (max-width:620px){
     .typ{grid-template-columns:repeat(2,minmax(0,1fr))} .tt .tv{font-size:22px}
@@ -240,13 +243,14 @@
     </div>
     <div class="budget">
       <div>
-        <div class="bl">Choose a budget</div>
+        <div class="bl"><span class="nopdf">Choose a budget</span><span class="pdfonly">Budget</span></div>
         <div class="bv" id="budgetVal">$600,000</div>
         <input type="range" class="slider" id="budget" min="0" max="100" step="1" aria-label="Budget">
         <div class="ticks"><span>$150K</span><span>$500K</span><span>$1M</span><span>$3M+</span></div>
         <div class="steps"><button type="button" id="bDown" aria-label="Lower budget">− $25K</button><button type="button" id="bUp" aria-label="Higher budget">+ $25K</button></div>
         <div class="bl" style="margin-top:16px">Bedrooms</div>
         <div class="beds" id="beds" role="group" aria-label="Minimum bedrooms"></div>
+        <div class="pdfonly bedv" id="bedsTxt">Any</div>
         <div class="bnote" id="bnote"></div>
       </div>
       <div class="typ" id="typ"></div>
@@ -443,7 +447,7 @@ function setupFilters(){
   $("bDown").onclick = () => setB(state.budget - 25000);
   $("bUp").onclick = () => setB(state.budget + 25000);
   sl.value = toPos(state.budget);
-  const bedsUI = () => { $("beds").innerHTML = [[0, "Any"], [2, "2+"], [3, "3+"], [4, "4+"], [5, "5+"]]
+  const bedsUI = () => { $("bedsTxt").textContent = state.beds ? state.beds + "+" : "Any"; $("beds").innerHTML = [[0, "Any"], [2, "2+"], [3, "3+"], [4, "4+"], [5, "5+"]]
     .map(([v, t]) => `<button type="button" class="${state.beds === v ? "on" : ""}" data-v="${v}" aria-pressed="${state.beds === v}">${t}</button>`).join("");
     $("beds").querySelectorAll("button").forEach(x => x.onclick = () => { state.beds = +x.dataset.v; bedsUI(); render(); }); };
   bedsUI();
