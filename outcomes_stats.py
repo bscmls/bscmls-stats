@@ -2,7 +2,7 @@
 Listing Outcomes publishes counts (sold / expired / canceled, relists) and median days on market.
 Pricing & Negotiation publishes how sale prices compared with asking and original prices; those sale-based figures
 are withheld when fewer than MIN_SALES sales are behind them. Price-cut figures use list prices only."""
-import json, os, math
+import json, shutil, os, math
 from summary_stats import MIN_SALES, TYPE_SETS, geographies, type_keys
 
 BANDS = [(0, 300000), (300000, 500000), (500000, 750000), (750000, 1000000), (1000000, 2000000), (2000000, float("inf"))]
@@ -53,8 +53,11 @@ def build(data, outc, outdir):
         ranges.add((idx[0], idx[-1]))
         if idx[0] - 12 >= 0: ranges.add((idx[0] - 12, idx[-1] - 12))
     ranges = sorted(r for r in ranges if r[0] >= 0)
-    od, pd = os.path.join(outdir, "outcomes"), os.path.join(outdir, "pricing")
-    os.makedirs(od, exist_ok=True); os.makedirs(pd, exist_ok=True)
+    od = os.path.join(outdir, "outcomes")
+    os.makedirs(od, exist_ok=True)
+    # Pricing & Negotiation was withdrawn from the public site (Jan 2027): its figures are for members only.
+    # Remove any old public pricing files so the nightly commit deletes them from the repo.
+    shutil.rmtree(os.path.join(outdir, "pricing"), ignore_errors=True)
     for tk in type_keys(types):
         ti = {types.index(t) for t in TYPE_SETS.get(tk, [tk]) if t in types}
         rows = [l for l in outc if l[3] in ti]
@@ -74,7 +77,6 @@ def build(data, outc, outdir):
             for j in range(2, N):
                 p["w"][j] = pstats(byp[j - 2] + byp[j - 1] + byp[j])
             O[g], P[g] = o, p
-        for d, obj in ((od, O), (pd, P)):
-            with open(os.path.join(d, f"{tk}.json"), "w") as fh:
-                json.dump({"g": obj}, fh, separators=(",", ":"))
+        with open(os.path.join(od, f"{tk}.json"), "w") as fh:
+            json.dump({"g": O}, fh, separators=(",", ":"))
     return len(ranges)
